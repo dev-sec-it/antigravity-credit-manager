@@ -6,28 +6,45 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import java.io.File;
+import java.nio.file.Files;
+
 public class DatabaseHelper {
-    private static final String URL = "jdbc:sqlite:credits.db";
+    private static final String DB_DIR = System.getenv("APPDATA") + File.separator + "AntigravityCreditManager";
+    private static final String DB_PATH = DB_DIR + File.separator + "credits.db";
+    private static final String URL = "jdbc:sqlite:" + DB_PATH;
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     static {
-        try (Connection conn = DriverManager.getConnection(URL)) {
-            if (conn != null) {
-                String sql = "CREATE TABLE IF NOT EXISTS credits (" +
-                             "id INTEGER PRIMARY KEY AUTOINCREMENT," +
-                             "email TEXT NOT NULL," +
-                             "timestamp TEXT NOT NULL," +
-                             "renew_timestamp TEXT" +
-                             ");";
-                Statement stmt = conn.createStatement();
-                stmt.execute(sql);
-                
-                // Migration: add column if it doesn't exist
-                try {
-                    stmt.execute("ALTER TABLE credits ADD COLUMN renew_timestamp TEXT;");
-                } catch (SQLException ignore) {}
+        try {
+            File dir = new File(DB_DIR);
+            if (!dir.exists()) dir.mkdirs();
+            
+            // Migration: Move local credits.db to AppData if it exists
+            File localDB = new File("credits.db");
+            File targetDB = new File(DB_PATH);
+            if (localDB.exists() && !targetDB.exists()) {
+                Files.copy(localDB.toPath(), targetDB.toPath());
             }
-        } catch (SQLException e) {
+
+            try (Connection conn = DriverManager.getConnection(URL)) {
+                if (conn != null) {
+                    String sql = "CREATE TABLE IF NOT EXISTS credits (" +
+                                 "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                                 "email TEXT NOT NULL," +
+                                 "timestamp TEXT NOT NULL," +
+                                 "renew_timestamp TEXT" +
+                                 ");";
+                    Statement stmt = conn.createStatement();
+                    stmt.execute(sql);
+                    
+                    // Migration: add column if it doesn't exist
+                    try {
+                        stmt.execute("ALTER TABLE credits ADD COLUMN renew_timestamp TEXT;");
+                    } catch (SQLException ignore) {}
+                }
+            }
+        } catch (Exception e) {
             e.printStackTrace();
         }
     }

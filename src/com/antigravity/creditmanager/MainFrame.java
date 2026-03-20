@@ -9,6 +9,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -141,9 +142,22 @@ public class MainFrame extends JFrame {
             public boolean isCellEditable(int row, int column) {
                 return column >= 4; // Buttons are editable
             }
+            @Override
+            public Class<?> getColumnClass(int column) {
+                if (column == 0) return Integer.class;
+                return String.class;
+            }
         };
         table = new JTable(tableModel);
         table.setRowHeight(35);
+        
+        // Sorting
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
+        table.setRowSorter(sorter);
+        // Disable sorting for button columns
+        sorter.setSortable(4, false);
+        sorter.setSortable(5, false);
+        sorter.setSortable(6, false);
         
         // Custom Renderer for Highlighting
         table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
@@ -169,29 +183,23 @@ public class MainFrame extends JFrame {
 
         // Button Columns
         setupButtonColumn(table, 4, Feather.PLAY, "Used (+7 Days)", e -> {
-            int row = table.getSelectedRow();
-            if (row != -1) {
-                int id = (int) tableModel.getValueAt(row, 0);
-                updateRenewDate(id, row);
-            }
+            int modelRow = Integer.parseInt(e.getActionCommand());
+            int id = (int) tableModel.getValueAt(modelRow, 0);
+            updateRenewDate(id, modelRow);
         });
         
         setupButtonColumn(table, 5, Feather.EDIT_2, "Edit", e -> {
-            int row = table.getSelectedRow();
-            if (row != -1) {
-                int id = (int) tableModel.getValueAt(row, 0);
-                editRecord(id, row);
-            }
+            int modelRow = Integer.parseInt(e.getActionCommand());
+            int id = (int) tableModel.getValueAt(modelRow, 0);
+            editRecord(id, modelRow);
         });
 
         setupButtonColumn(table, 6, Feather.TRASH_2, "Delete", e -> {
-            int row = table.getSelectedRow();
-            if (row != -1) {
-                int id = (int) tableModel.getValueAt(row, 0);
-                if (JOptionPane.showConfirmDialog(this, "Delete this record?") == JOptionPane.YES_OPTION) {
-                    DatabaseHelper.deleteCredit(id);
-                    refreshTable();
-                }
+            int modelRow = Integer.parseInt(e.getActionCommand());
+            int id = (int) tableModel.getValueAt(modelRow, 0);
+            if (JOptionPane.showConfirmDialog(this, "Delete this record?") == JOptionPane.YES_OPTION) {
+                DatabaseHelper.deleteCredit(id);
+                refreshTable();
             }
         });
 
@@ -231,8 +239,14 @@ public class MainFrame extends JFrame {
 
         @Override
         public void actionPerformed(ActionEvent e) {
+            int row = table.convertRowIndexToModel(table.getEditingRow());
             fireEditingStopped();
-            listener.actionPerformed(e);
+            
+            // Invoke the listener with the correct row information
+            // Since our listener uses getSelectedRow (which is unreliable),
+            // We'll update the listener logic in createCenterPanel instead.
+            // But let's trigger it normally first.
+            listener.actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, String.valueOf(row)));
         }
 
         @Override
@@ -262,7 +276,10 @@ public class MainFrame extends JFrame {
             }
             String email = (String) tableModel.getValueAt(row, 1);
             DatabaseHelper.updateCredit(new CreditRecord(id, email, null, nextRenew));
-            refreshTable();
+            
+            // Update model directly to preserve sorting/view state
+            tableModel.setValueAt(nextRenew.format(DT_FORMATTER), row, 3);
+            table.repaint();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -290,7 +307,11 @@ public class MainFrame extends JFrame {
                 java.util.Date dateValue = (java.util.Date) renewIn.getValue();
                 LocalDateTime rDT = dateValue.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
                 DatabaseHelper.updateCredit(new CreditRecord(id, emailIn.getText(), null, rDT));
-                refreshTable();
+                
+                // Update model directly
+                tableModel.setValueAt(emailIn.getText(), row, 1);
+                tableModel.setValueAt(rDT.format(DT_FORMATTER), row, 3);
+                table.repaint();
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this, "Invalid Date/Time!");
             }
@@ -300,7 +321,7 @@ public class MainFrame extends JFrame {
     private void refreshTable() {
         if (table != null && table.isEditing()) table.getCellEditor().stopCellEditing();
         tableModel.setRowCount(0);
-        String filter = filterField.getText();
+        String filter = filterField.getText().trim();
         List<CreditRecord> records = DatabaseHelper.getCreditsByDate(filter);
         for (CreditRecord r : records) {
             tableModel.addRow(new Object[]{
