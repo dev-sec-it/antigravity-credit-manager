@@ -12,11 +12,8 @@ import javax.swing.table.TableCellRenderer;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -212,13 +209,11 @@ public class MainFrame extends JFrame {
         private JButton renderButton;
         private JButton editButton;
         private Feather icon;
-        private String tooltip;
         private ActionListener listener;
 
         public ButtonColumn(JTable table, int column, Feather icon, String tooltip, ActionListener listener) {
             this.table = table;
             this.icon = icon;
-            this.tooltip = tooltip;
             this.listener = listener;
             
             renderButton = new JButton(FontIcon.of(icon, 16, Color.WHITE));

@@ -1,3 +1,2 @@
 Main-Class: com.antigravity.creditmanager.App
-Class-Path: lib/flatlaf.jar lib/sqlite-jdbc.jar lib/ikonli-swing.jar lib/ikonli-core.jar lib/ikonli-feather.jar
 
